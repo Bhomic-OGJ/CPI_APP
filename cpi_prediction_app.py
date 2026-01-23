@@ -640,7 +640,7 @@ def main():
         # Initialize smiles_input from session state
         smiles_input = st.session_state.smiles_input
         
-        input_method = st.radio("Input Method", ["SMILES String"]  #, "Draw Molecule"])
+        input_method = st.radio("Input Method", ["SMILES String"] ) #, "Draw Molecule"])
         
         if input_method == "SMILES String":
             smiles_input = st.text_area(
