@@ -16,7 +16,7 @@ import numpy as np
 import pandas as pd
 import joblib
 from rdkit import Chem
-from rdkit.Chem import AllChem, Draw, MACCSkeys
+from rdkit.Chem import AllChem, MACCSkeys  #,Draw
 from rdkit import DataStructs
 from sklearn.preprocessing import StandardScaler
 
@@ -406,6 +406,20 @@ def load_dl_models():
             gnn_protein.load_state_dict(torch.load(f"{model_dir}/best_GNN_+_Simple_Protein.pt", map_location=device))
             gnn_protein.eval()
             models['GNN + Simple Protein'] = gnn_protein
+
+            # Protein with Simple Compound
+            protein_compound = ProteinWithSimpleCompound().to(device)
+            protein_compound.load_state_dict(torch.load(f"{model_dir}/best_Protein_+_Simple_Compound.pt", map_location=device))
+            protein_compound.eval()
+            models['Protein + Simple Compound'] = protein_compound
+        
+
+            # Simple Concatenation
+            simple_concat = SimpleConcatenationFusion().to(device)
+            simple_concat.load_state_dict(torch.load(f"{model_dir}/best_Simple_Concatenation.pt", map_location=device))
+            simple_concat.eval()
+            models['Fusion'] = simple_concat
+            
         else:
             # Load original models
             model_dir = original_model_dir
@@ -418,7 +432,7 @@ def load_dl_models():
             
             # Protein with Simple Compound
             protein_compound = ProteinWithSimpleCompound().to(device)
-            protein_compound.load_state_dict(torch.load(f"{model_dir}/simple_protein_state_dict.pt", map_location=device))
+            protein_compound.load_state_dict(torch.load(f"{model_dir}/best_Protein_+_Simple_Compound.pt", map_location=device))
             protein_compound.eval()
             models['Protein + Simple Compound'] = protein_compound
             
@@ -426,7 +440,7 @@ def load_dl_models():
             simple_concat = SimpleConcatenationFusion().to(device)
             simple_concat.load_state_dict(torch.load(f"{model_dir}/simple_concat_state_dict.pt", map_location=device))
             simple_concat.eval()
-            models['Simple Concatenation'] = simple_concat
+            models['Fusion'] = simple_concat
             
             # HybridCPI
             hybrid_cpi = HybridCPI().to(device)
@@ -610,7 +624,7 @@ def main():
     else:
         # Check which DL models are available
         if os.path.exists("NOVEL/Updated_DL_saved_models/best_GNN_+_Simple_Protein.pt"):
-            available_models = ['GNN + Simple Protein']  # Only available model
+            available_models = ['GNN + Simple Protein', 'Protein + Simple Compound', 'Fusion']  # Only available model
         else:
             available_models = ['GNN + Simple Protein', 'Protein + Simple Compound', 
                               'Simple Concatenation', 'HybridCPI Cross-Attention']
@@ -626,7 +640,7 @@ def main():
         # Initialize smiles_input from session state
         smiles_input = st.session_state.smiles_input
         
-        input_method = st.radio("Input Method", ["SMILES String", "Draw Molecule"])
+        input_method = st.radio("Input Method", ["SMILES String"]  #, "Draw Molecule"])
         
         if input_method == "SMILES String":
             smiles_input = st.text_area(
@@ -718,8 +732,8 @@ def main():
                 
                 with sample_col1:
                     if st.button("🔬 Sample 1 (Positive)"):
-                        st.session_state.smiles_input = "N[C@@H](Cc1ccc(Br)cc1)C(=O)NO" #FC(F)(F)C(=O)c1ccncc1NC(=O)c1ccnc(NC(=O)C2CC2)c1"
-                        st.session_state.protein_input = "MSAIQAAWPSGTECIAKYNFHGTAEQDLPFCKGDVLTIVAVTKDPNWYKAKNKVGREGIIPANYVQKREGVKAGTKLSLMPWFHGKITREQAERLLYPPETGLFLVRESTNYPGDYTLCVSCDGKVEHYRIMYHASKLSIDEEVYFENLMQLVEHYTSDADGLCTRLIKPKVMEGTVAAQDEFYRSGWALNMKELKLLQTIGKGEFGDVMLGDYRGNKVAVKCIKNDATAQAFLAEASVMTQLRHSNLVQLLGVIVEEKGGLYIVTEYMAKGSLVDYLRSRGRSVLGGDCLLKFSLDVCEAMEYLEGNNFVHRDLAARNVLVSEDNVAKVSDFGLTKEASSTQDTGKLPVKWTAPEALREKKFSTKSDVWSFGILLWEIYSFGRVPYPRIPLKDVVPRVEKGYKMDAPDGCPPAVYEVMKNCWHLDAAMRPSFLQLREQLEHIKTHELHL" #"MAEPRQEFEVMEDHAGTYGLGDRKDQGGYTMHQDQEGDTDAGLKESPLQTPTEDGSEEPGSETSDAKSTPTAEDVTAPLVDEGAPGKQAAAQPHTEIPEGTTAEEAGIGDTPSLEDEAAGHVTQEPESGKVVQEGFLREPGPPGLSHQLMSGMPGAPLLPEGPREATRQPSGTGPEDTEGGRHAPELLKHQLLGDLHQEGPPLKGAGGKERPGSKEEVDEDRDVDESSPQDSPPSKASPAQDGRPPQTAAREATSIPGFPAEGAIPLPVDFLSKVSTEIPASEPDGPSVGRAKGQDAPLEFTFHVEITPNVQKEQAHSEEHLGRAAFPGAPGEGPEARGPSLGEDTKEADLPEPSEKQPAAAPRGKPVSRVPQLKARMVSKSKDGTGSDDKKAKTSTRSSAKTLKNRPCLSPKHPTPGSSDPLIQPSSPAVCPEPPSSPKYVSSVTSRTGSSGAKEMKLKGADGKTKIATPRGAAPPGQKGQANATRIPAKTPPAPKTPPSSGEPPKSGDRSGYSSPGSPGTPGSRSRTPSLPTPPTREPKKVAVVRTPPKSPSSAKSRLQTAPVPMPDLKNVKSKIGSTENLKHQPGGGKVQIINKKLDLSNVQSKCGSKDNIKHVPGGGSVQIVYKPVDLSKVTSKCGSLGNIHHKPGGGQVEVKSEKLDFKDRVQSKIGSLDNITHVPGGGNKKIETHKLTFRENAKAKTDHGAEIVYKSPVVSGDTSPRHLSNVSSTGSIDMVDSPQLATLADEVSASLAKQGL"
+                        st.session_state.smiles_input =  "CC[C@@H](CS(=O)(=O)CC1(C)COC1)N1[C@@H]([C@H](C[C@](C)(CC(O)=O)C1=O)c1cccc(Cl)c1)c1ccc(Cl)cc1"  #"N[C@@H](Cc1ccc(Br)cc1)C(=O)NO" #FC(F)(F)C(=O)c1ccncc1NC(=O)c1ccnc(NC(=O)C2CC2)c1"
+                        st.session_state.protein_input = "MCNTNMSVPTDGAVTTSQIPASEQETLVRPKPLLLKLLKSVGAQKDTYTMKEVLFYLGQYIMTKRLYDEKQQHIVYCSNDLLGDLFGVPSFSVKEHRKIYTMIYRNLVVVNQQESSDSGTSVSENRCHLEGGSDQKDLVQELQEEKPSSSHLVSRPSTSSRRRAISETEENSDELSGERQRKRHKSDSISLSFDESLALCVIREICCERSSSSESTGTPSNPDLDAGVSEHSGDWLDQDSVSDQFSVEFEVESLDSEDYSLSEEGQELSDEDDEVYQVTVYQAGESDTDSFEEDPEISLADYWKCTSCNEMNPPLPSHCNRCWALRENWLPEDKGKDKGEISEKAKLENSTQAEEGFDVPDCKKTIVNDSRESCVEENDDKITQASQSQESEDYSQPSTSSSIIYSSQEDVKEFEREETQDKEESVESSLPLNAIEPCVICQGRPKNGCIVHGKTGHLMACFTCAKKLKKRNKPCPVCRQPIQMIVLTYFP"  #"MSAIQAAWPSGTECIAKYNFHGTAEQDLPFCKGDVLTIVAVTKDPNWYKAKNKVGREGIIPANYVQKREGVKAGTKLSLMPWFHGKITREQAERLLYPPETGLFLVRESTNYPGDYTLCVSCDGKVEHYRIMYHASKLSIDEEVYFENLMQLVEHYTSDADGLCTRLIKPKVMEGTVAAQDEFYRSGWALNMKELKLLQTIGKGEFGDVMLGDYRGNKVAVKCIKNDATAQAFLAEASVMTQLRHSNLVQLLGVIVEEKGGLYIVTEYMAKGSLVDYLRSRGRSVLGGDCLLKFSLDVCEAMEYLEGNNFVHRDLAARNVLVSEDNVAKVSDFGLTKEASSTQDTGKLPVKWTAPEALREKKFSTKSDVWSFGILLWEIYSFGRVPYPRIPLKDVVPRVEKGYKMDAPDGCPPAVYEVMKNCWHLDAAMRPSFLQLREQLEHIKTHELHL" #"MAEPRQEFEVMEDHAGTYGLGDRKDQGGYTMHQDQEGDTDAGLKESPLQTPTEDGSEEPGSETSDAKSTPTAEDVTAPLVDEGAPGKQAAAQPHTEIPEGTTAEEAGIGDTPSLEDEAAGHVTQEPESGKVVQEGFLREPGPPGLSHQLMSGMPGAPLLPEGPREATRQPSGTGPEDTEGGRHAPELLKHQLLGDLHQEGPPLKGAGGKERPGSKEEVDEDRDVDESSPQDSPPSKASPAQDGRPPQTAAREATSIPGFPAEGAIPLPVDFLSKVSTEIPASEPDGPSVGRAKGQDAPLEFTFHVEITPNVQKEQAHSEEHLGRAAFPGAPGEGPEARGPSLGEDTKEADLPEPSEKQPAAAPRGKPVSRVPQLKARMVSKSKDGTGSDDKKAKTSTRSSAKTLKNRPCLSPKHPTPGSSDPLIQPSSPAVCPEPPSSPKYVSSVTSRTGSSGAKEMKLKGADGKTKIATPRGAAPPGQKGQANATRIPAKTPPAPKTPPSSGEPPKSGDRSGYSSPGSPGTPGSRSRTPSLPTPPTREPKKVAVVRTPPKSPSSAKSRLQTAPVPMPDLKNVKSKIGSTENLKHQPGGGKVQIINKKLDLSNVQSKCGSKDNIKHVPGGGSVQIVYKPVDLSKVTSKCGSLGNIHHKPGGGQVEVKSEKLDFKDRVQSKIGSLDNITHVPGGGNKKIETHKLTFRENAKAKTDHGAEIVYKSPVVSGDTSPRHLSNVSSTGSIDMVDSPQLATLADEVSASLAKQGL"
                         smiles_input = st.session_state.smiles_input
                         st.success("Loaded positive interaction sample!")
                 
