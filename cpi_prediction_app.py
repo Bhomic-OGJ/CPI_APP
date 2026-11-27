@@ -147,6 +147,9 @@ def maccs_fp(smiles):
 AA = 'ACDEFGHIKLMNPQRSTVWY'
 
 SAMPLE_PROTEINS = {
+    "CSK": (
+        "MSAIQAAWPSGTECIAKYNFHGTAEQDLPFCKGDVLTIVAVTKDPNWYKAKNKVGREGIIPANYVQKREGVKAGTKLSLMPWFHGKITREQAERLLYPPETGLFLVRESTNYPGDYTLCVSCDGKVEHYRIMYHASKLSIDEEVYFENLMQLVEHYTSDADGLCTRLIKPKVMEGTVAAQDEFYRSGWALNMKELKLLQTIGKGEFGDVMLGDYRGNKVAVKCIKNDATAQAFLAEASVMTQLRHSNLVQLLGVIVEEKGGLYIVTEYMAKGSLVDYLRSRGRSVLGGDCLLKFSLDVCEAMEYLEGNNFVHRDLAARNVLVSEDNVAKVSDFGLTKEASSTQDTGKLPVKWTAPEALREKKFSTKSDVWSFGILLWEIYSFGRVPYPRIPLKDVVPRVEKGYKMDAPDGCPPAVYEVMKNCWHLDAAMRPSFLQLREQLEHIKTHELHL"
+    ),
     "MC1R": (
         "MAVQGSQRRLLGSLNSTPTAIPQLGLAANQTGARCLEVSISDGLFLSLGLVSLVENALVVATIAKNRNLHSPMYCFICCLALSDLLVSGSNVLETAVILLLEAGALVARAAVLQQLDNVIDVITCSSMLSSLCFLGAIAVDRYISIFYALRYHSIVTLPRARRAVAAIWVASVVFSTLFIAYYDHVAVLLCLVVFFLAMLVLMAVLYVHMLARACQHAQGIARLHKRQRPVHQGFGLKGAVTLTILLGIFFLCWGPFFLHLTLIVLCPEHPTCGCIFKNFNLFLALIICNAIIDPLIYAFHSQELRRTLKEVLTCSW"
     ),
@@ -781,7 +784,7 @@ def main():
         st.markdown('<h2 class="sub-header">🧬 Protein Input</h2>', unsafe_allow_html=True)
 
         st.markdown("**Load a sample protein sequence:**")
-        sample_col1, sample_col2, sample_col3 = st.columns(3)
+        sample_col1, sample_col2, sample_col3, sample_col4 = st.columns(4)
 
         def load_sample_protein(gene_name):
             sequence = SAMPLE_PROTEINS[gene_name]
@@ -791,6 +794,15 @@ def main():
 
         with sample_col1:
             st.button(
+                "CSK (P41240)",
+                key="load_csk",
+                on_click=load_sample_protein,
+                args=("CSK",),
+                use_container_width=True,
+            )
+
+        with sample_col2:
+            st.button(
                 "MC1R (Q01726)",
                 key="load_mc1r",
                 on_click=load_sample_protein,
@@ -798,7 +810,7 @@ def main():
                 use_container_width=True,
             )
 
-        with sample_col2:
+        with sample_col3:
             st.button(
                 "KCNN4 (O15554)",
                 key="load_kcnn4",
@@ -807,7 +819,7 @@ def main():
                 use_container_width=True,
             )
 
-        with sample_col3:
+        with sample_col4:
             st.button(
                 "MAPT (P10636)",
                 key="load_mapt",
