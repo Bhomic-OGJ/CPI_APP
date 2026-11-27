@@ -16,7 +16,7 @@ import numpy as np
 import pandas as pd
 import joblib
 from rdkit import Chem
-from rdkit.Chem import AllChem, MACCSkeys  #,Draw
+from rdkit.Chem import AllChem, MACCSkeys, Draw
 from rdkit import DataStructs
 from sklearn.preprocessing import StandardScaler
 
@@ -145,6 +145,18 @@ def maccs_fp(smiles):
     return arr
 
 AA = 'ACDEFGHIKLMNPQRSTVWY'
+
+SAMPLE_PROTEINS = {
+    "MC1R": (
+        "MAVQGSQRRLLGSLNSTPTAIPQLGLAANQTGARCLEVSISDGLFLSLGLVSLVENALVVATIAKNRNLHSPMYCFICCLALSDLLVSGSNVLETAVILLLEAGALVARAAVLQQLDNVIDVITCSSMLSSLCFLGAIAVDRYISIFYALRYHSIVTLPRARRAVAAIWVASVVFSTLFIAYYDHVAVLLCLVVFFLAMLVLMAVLYVHMLARACQHAQGIARLHKRQRPVHQGFGLKGAVTLTILLGIFFLCWGPFFLHLTLIVLCPEHPTCGCIFKNFNLFLALIICNAIIDPLIYAFHSQELRRTLKEVLTCSW"
+    ),
+    "KCNN4": (
+        "MGGDLVLGLGALRRRKRLLEQEKSLAGWALVLAGTGIGLMVLHAEMLWFGGCSWALYLFLVKCTISISTFLLLCLIVAFHAKEVQLFMTDNGLRDWRVALTGRQAAQIVLELVVCGLHPAPVRGPPCVQDLGAPLTSPQPWPGFLGQGEALLSLAMLLRLYLVPRAVLLRSGVLLNASYRSIGALNQVRFRHWFVAKLYMNTHPGRLLLGLTLGLWLTTAWVLSVAERQAVNATGHLSDTLWLIPITFLTIGYGDVVPGTMWGKIVCLCTGVMGVCCTALLVAVVARKLEFNKAEKHVHNFMMDIQYTKEMKESAARVLQEAWMFYKHTRRKESHAARRHQRKLLAAINAFRQVRLKHRKLREQVNSMVDISKMHMILYDLQQNLSSSHRALEKQIDTLAGKLDALTELLSTALGPRQLPEPSQQSK"
+    ),
+    "MAPT": (
+        "MAEPRQEFEVMEDHAGTYGLGDRKDQGGYTMHQDQEGDTDAGLKESPLQTPTEDGSEEPGSETSDAKSTPTAEDVTAPLVDEGAPGKQAAAQPHTEIPEGTTAEEAGIGDTPSLEDEAAGHVTQEPESGKVVQEGFLREPGPPGLSHQLMSGMPGAPLLPEGPREATRQPSGTGPEDTEGGRHAPELLKHQLLGDLHQEGPPLKGAGGKERPGSKEEVDEDRDVDESSPQDSPPSKASPAQDGRPPQTAAREATSIPGFPAEGAIPLPVDFLSKVSTEIPASEPDGPSVGRAKGQDAPLEFTFHVEITPNVQKEQAHSEEHLGRAAFPGAPGEGPEARGPSLGEDTKEADLPEPSEKQPAAAPRGKPVSRVPQLKARMVSKSKDGTGSDDKKAKTSTRSSAKTLKNRPCLSPKHPTPGSSDPLIQPSSPAVCPEPPSSPKYVSSVTSRTGSSGAKEMKLKGADGKTKIATPRGAAPPGQKGQANATRIPAKTPPAPKTPPSSGEPPKSGDRSGYSSPGSPGTPGSRSRTPSLPTPPTREPKKVAVVRTPPKSPSSAKSRLQTAPVPMPDLKNVKSKIGSTENLKHQPGGGKVQIINKKLDLSNVQSKCGSKDNIKHVPGGGSVQIVYKPVDLSKVTSKCGSLGNIHHKPGGGQVEVKSEKLDFKDRVQSKIGSLDNITHVPGGGNKKIETHKLTFRENAKAKTDHGAEIVYKSPVVSGDTSPRHLSNVSSTGSIDMVDSPQLATLADEVSASLAKQGL"
+    ),
+}
 
 def protein_aac(seq):
     """Amino Acid Composition"""
@@ -401,24 +413,18 @@ def load_dl_models():
         
         if os.path.exists(f"{updated_model_dir}/best_GNN_+_Simple_Protein.pt"):
             model_dir = updated_model_dir
-            # Load only the available model
-            gnn_protein = GNNWithSimpleProtein().to(device)
-            gnn_protein.load_state_dict(torch.load(f"{model_dir}/best_GNN_+_Simple_Protein.pt", map_location=device))
-            gnn_protein.eval()
-            models['GNN + Simple Protein'] = gnn_protein
-
-            # Protein with Simple Compound
-            protein_compound = ProteinWithSimpleCompound().to(device)
-            protein_compound.load_state_dict(torch.load(f"{model_dir}/best_Protein_+_Simple_Compound.pt", map_location=device))
-            protein_compound.eval()
-            models['Protein + Simple Compound'] = protein_compound
-        
-
-            # Simple Concatenation
-            simple_concat = SimpleConcatenationFusion().to(device)
-            simple_concat.load_state_dict(torch.load(f"{model_dir}/best_Simple_Concatenation.pt", map_location=device))
-            simple_concat.eval()
-            models['Fusion'] = simple_concat
+            model_files = {
+                'FusionCPI_V1': ('best_GNN_+_Simple_Protein.pt', GNNWithSimpleProtein),
+                'Protein + Simple Compound': ('best_Protein_+_Simple_Compound.pt', ProteinWithSimpleCompound),
+                'Fusion': ('best_Simple_Concatenation.pt', SimpleConcatenationFusion),
+            }
+            for name, (filename, model_class) in model_files.items():
+                model_path = f"{model_dir}/{filename}"
+                if os.path.exists(model_path):
+                    model = model_class().to(device)
+                    model.load_state_dict(torch.load(model_path, map_location=device))
+                    model.eval()
+                    models[name] = model
             
         else:
             # Load original models
@@ -622,14 +628,17 @@ def main():
     if selected_category == 'Classical ML Models':
         available_models = ['SVM (RBF)', 'Random Forest', 'Logistic Regression']
     else:
-        # Check which DL models are available
-        if os.path.exists("NOVEL/Updated_DL_saved_models/best_GNN_+_Simple_Protein.pt"):
-            available_models = ['GNN + Simple Protein', 'Protein + Simple Compound', 'Fusion']  # Only available model
-        else:
-            available_models = ['GNN + Simple Protein', 'Protein + Simple Compound', 
-                              'Simple Concatenation', 'HybridCPI Cross-Attention']
+        available_models = list(dl_models)
+        if not available_models:
+            st.sidebar.error("No deep learning models were loaded. Check the model files and startup errors.")
+            return
     
     selected_model = st.sidebar.selectbox("Select Model", available_models)
+
+    with st.sidebar.expander("Prediction Interpretation and Applicability"):
+        st.info(
+            "Prediction Interpretation and Applicability FusionCPI provides computational predictions of compound-protein interactions intended to support candidate prioritization, virtual screening, and hypothesis generation. The reliability of individual predictions may vary depending on how closely the submitted compounds and protein sequences relate to the data used for model development. Predictions for inputs that fall outside the applicability domain of the training data should therefore be interpreted with caution. The current FusionCPI framework does not explicitly estimate predictive uncertainty; consequently, the prediction scores should be interpreted as computational model outputs rather than experimentally validated confidence measures or quantitative binding affinities. A predicted interaction should not be considered definitive evidence of biological activity or compound-protein binding, and experimental validation is recommended before drawing biological, pharmacological, or therapeutic conclusions."
+        )
     
     # Main content area
     col1, col2 = st.columns([1, 1])
@@ -640,7 +649,7 @@ def main():
         # Initialize smiles_input from session state
         smiles_input = st.session_state.smiles_input
         
-        input_method = st.radio("Input Method", ["SMILES String"] ) #, "Draw Molecule"])
+        input_method = st.radio("Input Method", ["SMILES String", "Draw Molecule"])
         
         if input_method == "SMILES String":
             smiles_input = st.text_area(
@@ -731,14 +740,14 @@ def main():
                 sample_col1, sample_col2 = st.columns(2)
                 
                 with sample_col1:
-                    if st.button("🔬 Sample 1 (Positive)"):
+                    if st.button("🔬 Sample 1"):
                         st.session_state.smiles_input =  "CC[C@@H](CS(=O)(=O)CC1(C)COC1)N1[C@@H]([C@H](C[C@](C)(CC(O)=O)C1=O)c1cccc(Cl)c1)c1ccc(Cl)cc1"  #"N[C@@H](Cc1ccc(Br)cc1)C(=O)NO" #FC(F)(F)C(=O)c1ccncc1NC(=O)c1ccnc(NC(=O)C2CC2)c1"
                         st.session_state.protein_input = "MCNTNMSVPTDGAVTTSQIPASEQETLVRPKPLLLKLLKSVGAQKDTYTMKEVLFYLGQYIMTKRLYDEKQQHIVYCSNDLLGDLFGVPSFSVKEHRKIYTMIYRNLVVVNQQESSDSGTSVSENRCHLEGGSDQKDLVQELQEEKPSSSHLVSRPSTSSRRRAISETEENSDELSGERQRKRHKSDSISLSFDESLALCVIREICCERSSSSESTGTPSNPDLDAGVSEHSGDWLDQDSVSDQFSVEFEVESLDSEDYSLSEEGQELSDEDDEVYQVTVYQAGESDTDSFEEDPEISLADYWKCTSCNEMNPPLPSHCNRCWALRENWLPEDKGKDKGEISEKAKLENSTQAEEGFDVPDCKKTIVNDSRESCVEENDDKITQASQSQESEDYSQPSTSSSIIYSSQEDVKEFEREETQDKEESVESSLPLNAIEPCVICQGRPKNGCIVHGKTGHLMACFTCAKKLKKRNKPCPVCRQPIQMIVLTYFP"  #"MSAIQAAWPSGTECIAKYNFHGTAEQDLPFCKGDVLTIVAVTKDPNWYKAKNKVGREGIIPANYVQKREGVKAGTKLSLMPWFHGKITREQAERLLYPPETGLFLVRESTNYPGDYTLCVSCDGKVEHYRIMYHASKLSIDEEVYFENLMQLVEHYTSDADGLCTRLIKPKVMEGTVAAQDEFYRSGWALNMKELKLLQTIGKGEFGDVMLGDYRGNKVAVKCIKNDATAQAFLAEASVMTQLRHSNLVQLLGVIVEEKGGLYIVTEYMAKGSLVDYLRSRGRSVLGGDCLLKFSLDVCEAMEYLEGNNFVHRDLAARNVLVSEDNVAKVSDFGLTKEASSTQDTGKLPVKWTAPEALREKKFSTKSDVWSFGILLWEIYSFGRVPYPRIPLKDVVPRVEKGYKMDAPDGCPPAVYEVMKNCWHLDAAMRPSFLQLREQLEHIKTHELHL" #"MAEPRQEFEVMEDHAGTYGLGDRKDQGGYTMHQDQEGDTDAGLKESPLQTPTEDGSEEPGSETSDAKSTPTAEDVTAPLVDEGAPGKQAAAQPHTEIPEGTTAEEAGIGDTPSLEDEAAGHVTQEPESGKVVQEGFLREPGPPGLSHQLMSGMPGAPLLPEGPREATRQPSGTGPEDTEGGRHAPELLKHQLLGDLHQEGPPLKGAGGKERPGSKEEVDEDRDVDESSPQDSPPSKASPAQDGRPPQTAAREATSIPGFPAEGAIPLPVDFLSKVSTEIPASEPDGPSVGRAKGQDAPLEFTFHVEITPNVQKEQAHSEEHLGRAAFPGAPGEGPEARGPSLGEDTKEADLPEPSEKQPAAAPRGKPVSRVPQLKARMVSKSKDGTGSDDKKAKTSTRSSAKTLKNRPCLSPKHPTPGSSDPLIQPSSPAVCPEPPSSPKYVSSVTSRTGSSGAKEMKLKGADGKTKIATPRGAAPPGQKGQANATRIPAKTPPAPKTPPSSGEPPKSGDRSGYSSPGSPGTPGSRSRTPSLPTPPTREPKKVAVVRTPPKSPSSAKSRLQTAPVPMPDLKNVKSKIGSTENLKHQPGGGKVQIINKKLDLSNVQSKCGSKDNIKHVPGGGSVQIVYKPVDLSKVTSKCGSLGNIHHKPGGGQVEVKSEKLDFKDRVQSKIGSLDNITHVPGGGNKKIETHKLTFRENAKAKTDHGAEIVYKSPVVSGDTSPRHLSNVSSTGSIDMVDSPQLATLADEVSASLAKQGL"
                         smiles_input = st.session_state.smiles_input
                         st.success("Loaded positive interaction sample!")
                 
                 with sample_col2:
-                    if st.button("🧪 Sample 2 (Negative)"):
+                    if st.button("🧪 Sample 2 "):
                         st.session_state.smiles_input = "CC(C)(C)OC(=O)Nc1ccc(cc1)-c1cn(CCC[C@H](NC(=O)OCC2c3ccccc3-c3ccccc23)C(O)=O)nn1"
                         st.session_state.protein_input = "MSAIQAAWPSGTECIAKYNFHGTAEQDLPFCKGDVLTIVAVTKDPNWYKAKNKVGREGIIPANYVQKREGVKAGTKLSLMPWFHGKITREQAERLLYPPETGLFLVRESTNYPGDYTLCVSCDGKVEHYRIMYHASKLSIDEEVYFENLMQLVEHYTSDADGLCTRLIKPKVMEGTVAAQDEFYRSGWALNMKELKLLQTIGKGEFGDVMLGDYRGNKVAVKCIKNDATAQAFLAEASVMTQLRHSNLVQLLGVIVEEKGGLYIVTEYMAKGSLVDYLRSRGRSVLGGDCLLKFSLDVCEAMEYLEGNNFVHRDLAARNVLVSEDNVAKVSDFGLTKEASSTQDTGKLPVKWTAPEALREKKFSTKSDVWSFGILLWEIYSFGRVPYPRIPLKDVVPRVEKGYKMDAPDGCPPAVYEVMKNCWHLDAAMRPSFLQLREQLEHIKTHELHL"
                         smiles_input = st.session_state.smiles_input
@@ -770,7 +779,43 @@ def main():
     
     with col2:
         st.markdown('<h2 class="sub-header">🧬 Protein Input</h2>', unsafe_allow_html=True)
-        
+
+        st.markdown("**Load a sample protein sequence:**")
+        sample_col1, sample_col2, sample_col3 = st.columns(3)
+
+        def load_sample_protein(gene_name):
+            sequence = SAMPLE_PROTEINS[gene_name]
+            st.session_state.protein_input = sequence
+            st.session_state.protein_text_area = sequence
+            st.success(f"Loaded {gene_name} sample sequence!")
+
+        with sample_col1:
+            st.button(
+                "MC1R (Q01726)",
+                key="load_mc1r",
+                on_click=load_sample_protein,
+                args=("MC1R",),
+                use_container_width=True,
+            )
+
+        with sample_col2:
+            st.button(
+                "KCNN4 (O15554)",
+                key="load_kcnn4",
+                on_click=load_sample_protein,
+                args=("KCNN4",),
+                use_container_width=True,
+            )
+
+        with sample_col3:
+            st.button(
+                "MAPT (P10636)",
+                key="load_mapt",
+                on_click=load_sample_protein,
+                args=("MAPT",),
+                use_container_width=True,
+            )
+
         protein_input = st.text_area(
             "Enter Protein Sequence:",
             value=st.session_state.protein_input,
